@@ -142,6 +142,14 @@ cp .env.example .env
 
 All responses include `X-Request-ID`, correlated with single-line structured JSON logs on stdout.
 
+### Live Demo & Rate Limiting
+- Live Render API / Swagger UI: `https://langgraph-translation-agent.onrender.com/docs` *(free tier spins down when idle)*.
+- `POST /translate` is protected by an in-memory rate limiter (`src/api.py`) returning HTTP `429` with `Retry-After`:
+  - `RATE_LIMIT_PER_IP_PER_MIN=5` (per client IP via `X-Forwarded-For`)
+  - `RATE_LIMIT_DAILY_TOTAL=100` (global UTC-day cap — at ~23.7 avg neurons/graph call, that caps typical spend around ~2,400 of the 10,000 daily free neurons)
+- Invalid requests (`400`/`422`), `/health`, `/docs`, `GET /translate/{id}`, and `POST /translate/{id}/resume` (0 LLM calls) are exempt.
+- *Honest note:* counters live in RAM on a single container, so restarts/spin-downs reset them; Cloudflare's hard 10k/day cap still guarantees `$0` billing risk. For multi-replica production, move counters to Redis/Upstash.
+
 ---
 
 ## Docker & CI

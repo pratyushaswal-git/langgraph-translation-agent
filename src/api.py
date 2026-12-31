@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import threading
 import time
 import uuid
+from collections import deque
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -69,6 +71,96 @@ logger = _get_logger()
 def _log_event(message: str, *, level: int = logging.INFO, **fields: Any) -> None:
     payload = {"request_id": request_id_ctx.get(), **fields}
     logger.log(level, message, extra={"fields": payload})
+
+
+def _get_client_ip(request: Request) -> str:
+    """Resolve client IP behind reverse proxies (e.g. Render's X-Forwarded-For)."""
+    forwarded = request.headers.get("X-Forwarded-For", "").strip()
+    if forwarded:
+        return forwarded.split(",", 1)[0].strip() or "unknown"
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+class TranslationRateLimiter:
+    """In-memory per-IP/minute + global UTC-day limiter for LLM-calling endpoints.
+
+    Note: Counters live in process memory on a single container, so restarts clear
+    them. For multi-replica deployments, swap this for Redis/Upstash.
+    """
+
+    def __init__(
+        self,
+        *,
+        enabled: bool = True,
+        per_ip_per_min: int = 5,
+        daily_total: int = 100,
+    ) -> None:
+        self.enabled = enabled
+        self.per_ip_per_min = per_ip_per_min
+        self.daily_total = daily_total
+        self._lock = threading.Lock()
+        self._ip_hits: dict[str, deque[float]] = {}
+        self._day_key: str = ""
+        self._day_count: int = 0
+
+    def _seconds_until_utc_midnight(self, now_dt: datetime) -> int:
+        next_day = (now_dt + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        return max(1, int((next_day - now_dt).total_seconds()))
+
+    def check_and_record(self, client_ip: str) -> tuple[bool, str | None, int]:
+        """Return (allowed, reason, retry_after_seconds)."""
+        if not self.enabled:
+            return True, None, 0
+
+        now_mono = time.monotonic()
+        now_dt = datetime.now(timezone.utc)
+        today_key = now_dt.strftime("%Y-%m-%d")
+        window_start = now_mono - 60.0
+
+        with self._lock:
+            # Reset daily counter at 00:00 UTC (matches Cloudflare's neuron reset).
+            if self._day_key != today_key:
+                self._day_key = today_key
+                self._day_count = 0
+
+            # Prune expired timestamps for this IP and periodically remove stale IPs.
+            bucket = self._ip_hits.get(client_ip)
+            if bucket is not None:
+                while bucket and bucket[0] <= window_start:
+                    bucket.popleft()
+                if not bucket:
+                    self._ip_hits.pop(client_ip, None)
+                    bucket = None
+
+            if len(self._ip_hits) > 1000:
+                stale = [ip for ip, dq in self._ip_hits.items() if not dq or dq[-1] <= window_start]
+                for ip in stale:
+                    self._ip_hits.pop(ip, None)
+
+            if self.daily_total > 0 and self._day_count >= self.daily_total:
+                retry_after = self._seconds_until_utc_midnight(now_dt)
+                return (
+                    False,
+                    f"Daily translation quota limit reached ({self.daily_total}/day UTC). Try again after 00:00 UTC.",
+                    retry_after,
+                )
+
+            if self.per_ip_per_min > 0 and bucket is not None and len(bucket) >= self.per_ip_per_min:
+                retry_after = max(1, int(60.0 - (now_mono - bucket[0])))
+                return (
+                    False,
+                    f"Rate limit exceeded ({self.per_ip_per_min} requests/minute per IP).",
+                    retry_after,
+                )
+
+            if bucket is None:
+                bucket = deque()
+                self._ip_hits[client_ip] = bucket
+            bucket.append(now_mono)
+            self._day_count += 1
+            return True, None, 0
 
 
 def _build_checks_payload(state: dict[str, Any]) -> DeterministicCheckResult | dict[str, Any]:
@@ -174,6 +266,12 @@ def create_app(
 
     api.state.settings = cfg
     api.state.graph = graph
+    limiter = TranslationRateLimiter(
+        enabled=cfg.rate_limit_enabled,
+        per_ip_per_min=cfg.rate_limit_per_ip_per_min,
+        daily_total=cfg.rate_limit_daily_total,
+    )
+    api.state.rate_limiter = limiter
 
     @api.middleware("http")
     async def request_logging_middleware(request: Request, call_next: Any) -> Response:
@@ -220,8 +318,9 @@ def create_app(
         )
 
     @api.post("/translate", response_model=TranslateResponse, tags=["translation"])
-    def start_translation(payload: TranslateRequest) -> TranslateResponse:
-        # Validate glossary_id and target_lang up front for clean 400 errors.
+    def start_translation(payload: TranslateRequest, request: Request) -> TranslateResponse:
+        # Validate glossary_id and target_lang up front for clean 400 errors
+        # before consuming rate-limit budget.
         try:
             load_glossary(glossary_id=payload.glossary_id)
             lookup_glossary(
@@ -231,6 +330,22 @@ def create_app(
             )
         except (KeyError, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        client_ip = _get_client_ip(request)
+        allowed, reason, retry_after = limiter.check_and_record(client_ip)
+        if not allowed:
+            _log_event(
+                "rate_limited",
+                level=logging.WARNING,
+                path="/translate",
+                retry_after=retry_after,
+                reason=reason,
+            )
+            raise HTTPException(
+                status_code=429,
+                detail=reason,
+                headers={"Retry-After": str(retry_after)},
+            )
 
         thread_id = f"tr-{uuid.uuid4().hex[:12]}"
         initial_state = make_initial_state(

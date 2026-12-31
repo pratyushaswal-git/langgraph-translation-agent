@@ -31,6 +31,9 @@ class Settings:
     llm_max_retries: int = 2
     llm_retry_base_seconds: float = 0.75
     llm_timeout_seconds: float = 30.0
+    rate_limit_enabled: bool = True
+    rate_limit_per_ip_per_min: int = 5
+    rate_limit_daily_total: int = 100
 
     @property
     def cf_base_url(self) -> str:
@@ -65,4 +68,7 @@ def load_settings(*, force_mock: bool | None = None) -> Settings:
         ).strip(),
         langsmith_endpoint=os.getenv("LANGSMITH_ENDPOINT", "https://aws.api.smith.langchain.com").strip(),
         max_revisions=int(os.getenv("MAX_REVISIONS", "2")),
+        rate_limit_enabled=_parse_bool(os.getenv("RATE_LIMIT_ENABLED"), default=True),
+        rate_limit_per_ip_per_min=max(0, int(os.getenv("RATE_LIMIT_PER_IP_PER_MIN", "5"))),
+        rate_limit_daily_total=max(0, int(os.getenv("RATE_LIMIT_DAILY_TOTAL", "100"))),
     )

@@ -14,7 +14,12 @@ from src.llm import LLMCallOutput, LLMQuotaError, MockLLMClient
 from src.schemas import ReviewResult
 
 
-def _mock_settings() -> Settings:
+def _mock_settings(
+    *,
+    rate_limit_enabled: bool = True,
+    rate_limit_per_ip_per_min: int = 5,
+    rate_limit_daily_total: int = 100,
+) -> Settings:
     return Settings(
         use_mock_llm=True,
         cf_account_id="",
@@ -24,12 +29,15 @@ def _mock_settings() -> Settings:
         langsmith_project="test",
         langsmith_endpoint="https://aws.api.smith.langchain.com",
         max_revisions=2,
+        rate_limit_enabled=rate_limit_enabled,
+        rate_limit_per_ip_per_min=rate_limit_per_ip_per_min,
+        rate_limit_daily_total=rate_limit_daily_total,
     )
 
 
-def _client(llm_client=None) -> TestClient:
+def _client(llm_client=None, settings: Settings | None = None) -> TestClient:
     app = create_app(
-        settings=_mock_settings(),
+        settings=settings or _mock_settings(),
         llm_client=llm_client or MockLLMClient(),
         checkpointer=MemorySaver(),
     )
@@ -196,3 +204,40 @@ def test_structured_json_logging_emitted(caplog) -> None:
         assert "latency_ms" in http_logs[-1]
     finally:
         api_logger.propagate = False
+
+
+def test_per_ip_rate_limit_returns_429_and_isolates_ips() -> None:
+    client = _client(settings=_mock_settings(rate_limit_per_ip_per_min=2, rate_limit_daily_total=10))
+    payload = {"text": "Deploy now", "target_lang": "de"}
+
+    assert client.post("/translate", json=payload, headers={"X-Forwarded-For": "203.0.113.10"}).status_code == 200
+    assert client.post("/translate", json=payload, headers={"X-Forwarded-For": "203.0.113.10"}).status_code == 200
+
+    blocked = client.post("/translate", json=payload, headers={"X-Forwarded-For": "203.0.113.10"})
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) >= 1
+    assert "per IP" in blocked.json()["detail"]
+
+    # A different IP still succeeds, and /health is never rate-limited.
+    assert client.post("/translate", json=payload, headers={"X-Forwarded-For": "203.0.113.20"}).status_code == 200
+    assert client.get("/health", headers={"X-Forwarded-For": "203.0.113.10"}).status_code == 200
+
+
+def test_global_daily_rate_limit_blocks_across_ips() -> None:
+    client = _client(settings=_mock_settings(rate_limit_per_ip_per_min=10, rate_limit_daily_total=2))
+    payload = {"text": "Deploy now", "target_lang": "fr"}
+
+    first = client.post("/translate", json=payload, headers={"X-Forwarded-For": "198.51.100.1"})
+    second = client.post("/translate", json=payload, headers={"X-Forwarded-For": "198.51.100.2"})
+    assert first.status_code == 200
+    assert second.status_code == 200
+
+    third = client.post("/translate", json=payload, headers={"X-Forwarded-For": "198.51.100.3"})
+    assert third.status_code == 429
+    assert int(third.headers["Retry-After"]) >= 1
+    assert "Daily" in third.json()["detail"]
+
+    # Resuming an already-paused thread makes 0 LLM calls so it stays allowed.
+    tid = first.json()["thread_id"]
+    resumed = client.post(f"/translate/{tid}/resume", json={"approved": True})
+    assert resumed.status_code == 200
