@@ -1,0 +1,147 @@
+# Small synthetic public eval dataset for the fictional Northstar Cloud SaaS product.
+# Zero private client copy. Includes objective deterministic assertions alongside
+# tone notes so evaluation does not rely solely on an LLM judge.
+
+dataset_name: northstar-translation-eval-v1
+description: Synthetic UI and marketing strings with brand terms, placeholders, glossary terms, and length limits.
+
+cases:
+  - id: de-01-welcome
+    target_lang: de
+    category: ui_onboarding
+    source_text: "Welcome to Northstar Cloud, {name}. Your workspace is ready."
+    tone_note: "Use formal 'Sie' phrasing."
+    must_preserve_placeholders: ["{name}"]
+    must_include_terms: ["Northstar Cloud", "Arbeitsbereich"]
+    forbidden_terms: ["Nordstern-Cloud", "Nordstern Cloud", "Nordstern"]
+    max_length_ratio: 1.8
+
+  - id: de-02-api-key
+    target_lang: de
+    category: security_ui
+    source_text: "Rotate your API key before {date} to keep {workspace} secure."
+    tone_note: "Direct imperative using 'Sie'."
+    must_preserve_placeholders: ["{date}", "{workspace}"]
+    must_include_terms: ["API-Schlüssel"]
+    forbidden_terms: []
+    max_length_ratio: 1.8
+
+  - id: de-03-billing
+    target_lang: de
+    category: billing_notice
+    source_text: "Your {plan} billing cycle renews in {days} days."
+    tone_note: "Neutral, polite billing copy."
+    must_preserve_placeholders: ["{plan}", "{days}"]
+    must_include_terms: ["Abrechnungszeitraum"]
+    forbidden_terms: []
+    max_length_ratio: 1.9
+
+  - id: de-04-tracepulse
+    target_lang: de
+    category: marketing_short
+    source_text: "Debug faster with TracePulse on your dashboard."
+    tone_note: "Crisp product headline."
+    must_preserve_placeholders: []
+    must_include_terms: ["TracePulse", "Dashboard"]
+    forbidden_terms: ["SpurPuls", "Trace-Puls"]
+    max_length_ratio: 1.9
+
+  - id: de-05-flowgrid-cta
+    target_lang: de
+    category: ui_button
+    source_text: "Deploy {count} FlowGrid runs with SSO."
+    tone_note: "Short action label."
+    must_preserve_placeholders: ["{count}"]
+    must_include_terms: ["FlowGrid", "SSO", "bereitstellen"]
+    forbidden_terms: ["FlussRaster", "Flussgitter"]
+    max_length_ratio: 1.9
+
+  - id: fr-01-welcome
+    target_lang: fr
+    category: ui_onboarding
+    source_text: "Welcome to Northstar Cloud, {name}. Open your dashboard to start."
+    tone_note: "Use formal 'vous' register."
+    must_preserve_placeholders: ["{name}"]
+    must_include_terms: ["Northstar Cloud", "tableau de bord"]
+    forbidden_terms: ["Nuage Étoile", "Nuage du Nord", "Étoile du Nord"]
+    max_length_ratio: 1.8
+
+  - id: fr-02-api-key
+    target_lang: fr
+    category: security_ui
+    source_text: "Your API key grants access to {workspace}. Do not share it."
+    tone_note: "Clear warning using 'vous'."
+    must_preserve_placeholders: ["{workspace}"]
+    must_include_terms: ["clé API"]
+    forbidden_terms: []
+    max_length_ratio: 1.9
+
+  - id: fr-03-billing
+    target_lang: fr
+    category: billing_notice
+    source_text: "You have used {count} of {limit} runs in this billing cycle."
+    tone_note: "Informative status banner."
+    must_preserve_placeholders: ["{count}", "{limit}"]
+    must_include_terms: ["cycle de facturation"]
+    forbidden_terms: []
+    max_length_ratio: 1.9
+
+  - id: fr-04-tracepulse
+    target_lang: fr
+    category: marketing_short
+    source_text: "TracePulse highlights slow steps before you deploy."
+    tone_note: "Punchy product blurb."
+    must_preserve_placeholders: []
+    must_include_terms: ["TracePulse", "déployer"]
+    forbidden_terms: ["PoulsTrace", "TracePouls"]
+    max_length_ratio: 1.9
+
+  - id: fr-05-flowgrid-sso
+    target_lang: fr
+    category: enterprise_ui
+    source_text: "Enable SSO to connect FlowGrid to your workspace."
+    tone_note: "Concise setup instruction."
+    must_preserve_placeholders: []
+    must_include_terms: ["SSO", "FlowGrid", "espace de travail"]
+    forbidden_terms: ["GrilleFlux", "Grille de flux"]
+    max_length_ratio: 1.9
+
+  - id: hi-01-welcome
+    target_lang: hi
+    category: ui_onboarding
+    source_text: "Welcome to Northstar Cloud, {name}. Your workspace is ready."
+    tone_note: "Polite modern SaaS Hindi ('आप'), keep Northstar Cloud in English."
+    must_preserve_placeholders: ["{name}"]
+    must_include_terms: ["Northstar Cloud", "वर्कस्पेस"]
+    forbidden_terms: ["ध्रुवतारा क्लाउड", "नॉर्थस्टार क्लाउड"]
+    max_length_ratio: 2.2
+
+  - id: hi-02-api-key
+    target_lang: hi
+    category: security_ui
+    source_text: "Create a new API key for your dashboard before {date}."
+    tone_note: "Clear instruction using 'आप', keep API in English."
+    must_preserve_placeholders: ["{date}"]
+    must_include_terms: ["API कुंजी", "डैशबोर्ड"]
+    forbidden_terms: []
+    max_length_ratio: 2.2
+
+  - id: hi-03-billing
+    target_lang: hi
+    category: billing_notice
+    source_text: "Your {plan} billing cycle ends in {days} days."
+    tone_note: "Neutral billing reminder."
+    must_preserve_placeholders: ["{plan}", "{days}"]
+    must_include_terms: ["बिलिंग चक्र"]
+    forbidden_terms: []
+    max_length_ratio: 2.2
+
+  - id: hi-04-tracepulse
+    target_lang: hi
+    category: marketing_short
+    source_text: "Use TracePulse and FlowGrid to deploy with confidence."
+    tone_note: "Keep TracePulse and FlowGrid untranslated in English."
+    must_preserve_placeholders: []
+    must_include_terms: ["TracePulse", "FlowGrid", "डिप्लॉय"]
+    forbidden_terms: ["ट्रेसपल्स", "फ्लोग्रिड"]
+    max_length_ratio: 2.2

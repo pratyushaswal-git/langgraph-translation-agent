@@ -1,0 +1,62 @@
+{
+  "default": {
+    "description": "Small synthetic public glossary for the fictional Northstar Cloud SaaS product (zero private client copy).",
+    "do_not_translate": [
+      "Northstar Cloud",
+      "TracePulse",
+      "FlowGrid",
+      "API",
+      "SSO"
+    ],
+    "languages": {
+      "de": {
+        "name": "German",
+        "tone": "Formal SaaS register ('Sie'), clear and concise.",
+        "terms": {
+          "API key": "API-Schlüssel",
+          "billing cycle": "Abrechnungszeitraum",
+          "workspace": "Arbeitsbereich",
+          "dashboard": "Dashboard",
+          "deploy": "bereitstellen"
+        },
+        "forbidden_terms": {
+          "Northstar Cloud": ["Nordstern-Cloud", "Nordstern Cloud", "Nordstern"],
+          "TracePulse": ["SpurPuls", "Trace-Puls"],
+          "FlowGrid": ["FlussRaster", "Flussgitter"]
+        }
+      },
+      "fr": {
+        "name": "French",
+        "tone": "Formal SaaS register ('vous'), natural and concise.",
+        "terms": {
+          "API key": "clé API",
+          "billing cycle": "cycle de facturation",
+          "workspace": "espace de travail",
+          "dashboard": "tableau de bord",
+          "deploy": "déployer"
+        },
+        "forbidden_terms": {
+          "Northstar Cloud": ["Nuage Étoile", "Nuage du Nord", "Étoile du Nord"],
+          "TracePulse": ["PoulsTrace", "TracePouls"],
+          "FlowGrid": ["GrilleFlux", "Grille de flux"]
+        }
+      },
+      "hi": {
+        "name": "Hindi",
+        "tone": "Polite, modern SaaS Hindi ('आप'), keep technical brand names in English.",
+        "terms": {
+          "API key": "API कुंजी",
+          "billing cycle": "बिलिंग चक्र",
+          "workspace": "वर्कस्पेस",
+          "dashboard": "डैशबोर्ड",
+          "deploy": "डिप्लॉय"
+        },
+        "forbidden_terms": {
+          "Northstar Cloud": ["ध्रुवतारा क्लाउड", "नॉर्थस्टार क्लाउड"],
+          "TracePulse": ["ट्रेसपल्स"],
+          "FlowGrid": ["फ्लोग्रिड"]
+        }
+      }
+    }
+  }
+}
