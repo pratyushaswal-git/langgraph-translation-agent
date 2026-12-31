@@ -58,7 +58,11 @@ def load_settings(*, force_mock: bool | None = None) -> Settings:
         cf_api_token=os.getenv("CLOUDFLARE_API_TOKEN", "").strip(),
         cf_model=os.getenv("CF_MODEL", "@cf/meta/llama-3.1-8b-instruct").strip(),
         langsmith_tracing=_parse_bool(os.getenv("LANGSMITH_TRACING"), default=False),
-        langsmith_project=os.getenv("LANGSMITH_PROJECT", "langgraph-translation-agent").strip(),
-        langsmith_endpoint=os.getenv("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com").strip(),
+        langsmith_project=(
+            os.getenv("LANGSMITH_PROJECT")
+            or os.getenv("LANGSMITH_AGENT_ID")
+            or "langgraph-translation-agent"
+        ).strip(),
+        langsmith_endpoint=os.getenv("LANGSMITH_ENDPOINT", "https://aws.api.smith.langchain.com").strip(),
         max_revisions=int(os.getenv("MAX_REVISIONS", "2")),
     )
