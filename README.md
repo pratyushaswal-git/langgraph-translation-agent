@@ -1,6 +1,8 @@
 # LangGraph Translation Agent
 
-A focused, zero-cost (`$0`) proof-of-work service that rebuilds a multi-step **localization/translation workflow** using **LangGraph**, **LangSmith**, **Cloudflare Workers AI**, and **FastAPI** — plus an honest eval comparison against a single-prompt baseline and plain Python loops.
+**Live API (Swagger UI):** https://langgraph-translation-agent.onrender.com/docs · **Health:** https://langgraph-translation-agent.onrender.com/health · **CI:** [GitHub Actions](https://github.com/pratyushaswal-git/langgraph-translation-agent/actions)
+
+A focused, zero-cost (`$0`) proof-of-work service that rebuilds a multi-step **localization/translation workflow** using **LangGraph**, **LangSmith**, **Cloudflare Workers AI**, **FastAPI**, and **Docker** — plus an honest eval comparison against a single-prompt baseline and plain Python loops.
 
 > **Synthetic data notice:** Every string and glossary entry in `data/` belongs to a fictional SaaS product (*Northstar Cloud*, *TracePulse*, *FlowGrid*). It contains **zero private client copy**.
 
@@ -105,7 +107,7 @@ Total combined neuron spend for the full 14-case comparison: **429.71 / 10,000**
 uv venv --python 3.11 .venv
 uv pip install -r requirements.txt --python .venv/bin/python
 
-# Run unit & API tests (29 offline tests)
+# Run unit & API tests (31 offline tests)
 .venv/bin/pytest -v
 
 # Smoke-test graph & eval harness with mock LLM
@@ -143,10 +145,10 @@ cp .env.example .env
 All responses include `X-Request-ID`, correlated with single-line structured JSON logs on stdout.
 
 ### Live Demo & Rate Limiting
-- Live Render API / Swagger UI: `https://langgraph-translation-agent.onrender.com/docs` *(free tier spins down when idle)*.
+- **Live Render API / Swagger UI:** https://langgraph-translation-agent.onrender.com/docs *(runs in `live` mode on Render's free Docker tier — spins down when idle)*.
 - `POST /translate` is protected by an in-memory rate limiter (`src/api.py`) returning HTTP `429` with `Retry-After`:
-  - `RATE_LIMIT_PER_IP_PER_MIN=5` (per client IP via `X-Forwarded-For`)
-  - `RATE_LIMIT_DAILY_TOTAL=100` (global UTC-day cap — at ~23.7 avg neurons/graph call, that caps typical spend around ~2,400 of the 10,000 daily free neurons)
+  - Code defaults: `RATE_LIMIT_PER_IP_PER_MIN=5` (per client IP via `X-Forwarded-For`) and `RATE_LIMIT_DAILY_TOTAL=100` (global UTC-day cap — at ~23.7 avg neurons/graph call, that caps typical spend around ~2,400 of the 10,000 daily free neurons).
+  - The live Render deployment configures both env vars explicitly to guard the shared free daily neuron quota.
 - Invalid requests (`400`/`422`), `/health`, `/docs`, `GET /translate/{id}`, and `POST /translate/{id}/resume` (0 LLM calls) are exempt.
 - *Honest note:* counters live in RAM on a single container, so restarts/spin-downs reset them; Cloudflare's hard 10k/day cap still guarantees `$0` billing risk. For multi-replica production, move counters to Redis/Upstash.
 
@@ -186,5 +188,5 @@ This repo is **not** deployed to production Kubernetes, and [`k8s/example-deploy
 
 ## Roadmap
 
-- **Phases 1–6 complete:** setup, synthetic dataset/tools, LangGraph + mock + live LangSmith tracing, FastAPI service + JSON logs, live eval + honest comparison, Docker + GitHub Actions CI + K8s reference manifest.
-- **Next optional enhancements:** persistent SQLite/Postgres checkpointer (`langgraph-checkpoint-sqlite`), second Workers AI model comparison inside the same LangSmith dataset, optional Render free deploy.
+- **Complete:** setup, synthetic dataset/tools, LangGraph + mock + live LangSmith tracing, FastAPI service + JSON logs + rate limiting, live 14-case eval + honest comparison, Docker + GitHub Actions CI + K8s reference manifest, and live Render free-tier deploy.
+- **Next optional enhancements:** persistent SQLite/Postgres checkpointer (`langgraph-checkpoint-sqlite`), Redis/Upstash distributed rate limiter, and a second Workers AI model comparison inside the same LangSmith dataset.
