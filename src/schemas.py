@@ -85,3 +85,23 @@ class HealthResponse(BaseModel):
     status: str
     mode: str
     model: str
+
+
+class ThreadStateResponse(BaseModel):
+    """Response body for GET /translate/{thread_id}."""
+
+    thread_id: str
+    status: str
+    source_text: str
+    target_lang: str
+    glossary_id: str
+    glossary_hits: dict[str, str] = Field(default_factory=dict)
+    draft: str = ""
+    final_text: str | None = None
+    review: ReviewResult | None = None
+    checks: DeterministicCheckResult | dict = Field(default_factory=dict)
+    revision_count: int = 0
+    revision_history: list[dict] = Field(default_factory=list)
+    awaiting_approval: bool = False
+    usage_neurons: float = 0.0
+    error: str | None = None
