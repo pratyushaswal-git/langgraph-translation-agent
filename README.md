@@ -144,7 +144,39 @@ All responses include `X-Request-ID`, correlated with single-line structured JSO
 
 ---
 
+## Docker & CI
+
+### Run locally in Docker (mock mode, `$0`)
+```bash
+docker compose up --build
+```
+- The image uses `python:3.11-slim`, runs as non-root `appuser`, excludes `.env` via `.dockerignore`, and defines a `HEALTHCHECK` against `GET /health`.
+- To run live inside Docker, override the defaults from your shell:
+  ```bash
+  USE_MOCK_LLM=false LANGSMITH_TRACING=true docker compose up --build
+  ```
+- **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs offline `pytest -v` (zero secrets) and verifies `docker build` on every push/PR to `main`.
+
+### Container → Kubernetes Mapping *(reference only)*
+This repo is **not** deployed to production Kubernetes, and [`k8s/example-deployment.yaml`](k8s/example-deployment.yaml) is included purely as a reference manifest showing how the container maps onto standard primitives:
+
+| Concern | Local Docker Compose | Kubernetes Equivalent |
+|---|---|---|
+| Non-secret runtime config | `environment:` (`CF_MODEL`, `LANGSMITH_ENDPOINT`, ...) | `ConfigMap` (`translation-agent-config`) |
+| API credentials | `.env` via `env_file:` *(never baked into layers)* | `Secret` (`translation-agent-secrets`, managed externally) |
+| Health & restarts | `HEALTHCHECK` on `GET /health` | `readinessProbe` + `livenessProbe` on `GET /health` |
+| Networking | `ports: 8000:8000` | `ClusterIP` `Service` (`80 -> 8000`) |
+| Statefulness note | Single container (`MemorySaver`) | `replicas: 1` until checkpointer moves to Postgres/Redis |
+
+### Optional Free Deploy (Render)
+1. Push this repo to a **public GitHub repository** (confirm `.env` is untracked!).
+2. On Render, create a new **Web Service** → connect your GitHub repo → **Environment: Docker** → **Free** plan.
+3. Add env vars in the Render Dashboard (**Environment** tab): `USE_MOCK_LLM=true` *(or `false` + Cloudflare & LangSmith keys — never bake `.env` into the image)*.
+4. *Honest note:* Render's free web service spins down when idle, so the first request after inactivity has a cold-start delay (and restarts clear in-memory `MemorySaver` threads).
+
+---
+
 ## Roadmap
 
-- **Phases 1–5 complete:** setup, synthetic dataset/tools, LangGraph + mock + live LangSmith tracing, FastAPI service + JSON logs, live eval + honest comparison.
-- **Next (Phase 6):** `Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml` (`pytest` + `docker build`), optional Kubernetes reference manifest (`k8s/example-deployment.yaml`), and optional Render free-tier deploy.
+- **Phases 1–6 complete:** setup, synthetic dataset/tools, LangGraph + mock + live LangSmith tracing, FastAPI service + JSON logs, live eval + honest comparison, Docker + GitHub Actions CI + K8s reference manifest.
+- **Next optional enhancements:** persistent SQLite/Postgres checkpointer (`langgraph-checkpoint-sqlite`), second Workers AI model comparison inside the same LangSmith dataset, optional Render free deploy.

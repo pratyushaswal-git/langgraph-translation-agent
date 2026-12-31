@@ -1,0 +1,86 @@
+# REFERENCE ONLY — NOT deployed as production Kubernetes.
+# Illustrates how this single container maps to standard Kubernetes primitives
+# (ConfigMap, Secret placeholders, Deployment, and ClusterIP Service).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: translation-agent-config
+data:
+  USE_MOCK_LLM: "false"
+  CF_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+  LANGSMITH_TRACING: "true"
+  LANGSMITH_ENDPOINT: "https://aws.api.smith.langchain.com"
+  LANGSMITH_AGENT_ID: "langgraph-translation-agent"
+  LANGSMITH_AGENT_ENVIRONMENT: "production"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: translation-agent-secrets
+type: Opaque
+stringData:
+  # Replace via external secret manager (e.g. Sealed Secrets / External Secrets Operator).
+  CLOUDFLARE_ACCOUNT_ID: "REPLACE_ME"
+  CLOUDFLARE_API_TOKEN: "REPLACE_ME"
+  LANGSMITH_API_KEY: "REPLACE_ME"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langgraph-translation-agent
+  labels:
+    app: langgraph-translation-agent
+spec:
+  replicas: 1  # MemorySaver is in-process; switch to Postgres/SQLite checkpointer before scaling >1 replica.
+  selector:
+    matchLabels:
+      app: langgraph-translation-agent
+  template:
+    metadata:
+      labels:
+        app: langgraph-translation-agent
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: api
+          image: langgraph-translation-agent:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: translation-agent-config
+            - secretRef:
+                name: translation-agent-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langgraph-translation-agent
+spec:
+  type: ClusterIP
+  selector:
+    app: langgraph-translation-agent
+  ports:
+    - port: 80
+      targetPort: 8000

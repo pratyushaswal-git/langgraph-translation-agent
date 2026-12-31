@@ -1,0 +1,28 @@
+# Never copy secrets into Docker build context or layers
+.env
+.env.*
+!.env.example
+
+# Local environments, VCS, caches
+.git/
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases & artifacts
+*.sqlite
+*.sqlite3
+*.db
+results/
+
+# Non-runtime files
+tests/
+k8s/
+.github/
+README.md
+.DS_Store
